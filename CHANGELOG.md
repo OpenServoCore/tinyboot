@@ -4,6 +4,10 @@ Releases up through `v0.4.0` were workspace-wide and tagged `vX.Y.Z`. From `0.4.
 
 ## [Unreleased]
 
+### Changed
+
+- tinyboot-core: the write path fills its page buffer by index, with the bounds it relies on stated once, instead of through raw pointers. The CH32V003 bootloader with every option is 22 bytes smaller.
+
 ## [tinyboot 0.5.2] - 2026-10-20
 
 ### Fixed
