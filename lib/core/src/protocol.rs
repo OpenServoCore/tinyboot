@@ -38,7 +38,7 @@ pub struct Dispatcher<
 const ANY: u32 = u32::MAX;
 
 #[repr(align(4))]
-struct Page<const N: usize>(core::mem::MaybeUninit<[u8; N]>);
+struct Page<const N: usize>([core::mem::MaybeUninit<u8>; N]);
 
 impl<'a, T: Transport, S: Storage, B: BootMetaStore, C: BootCtl, const BUF: usize, const P: usize>
     Dispatcher<'a, T, S, B, C, BUF, P, Unaddressed>
@@ -65,7 +65,7 @@ impl<
         Self {
             platform,
             frame: Frame::default(),
-            page: Page(core::mem::MaybeUninit::uninit()),
+            page: Page([const { core::mem::MaybeUninit::uninit() }; BUF]),
             fill: 0,
             next: ANY,
             addressing,
@@ -108,10 +108,12 @@ impl<
         }
 
         let mut next = addr;
-        let dst = self.page.0.as_mut_ptr().cast::<u8>();
+        // SAFETY: frame.read() validated data_len <= P, and fill < BUF holds
+        // between calls: a full page is written out and fill reset at once.
+        unsafe { core::hint::assert_unchecked(data_len <= P && fill < BUF) };
         for i in 0..data_len {
-            // SAFETY: i < data_len <= P (frame.read() validated it), fill < BUF.
-            unsafe { *dst.add(fill) = *self.frame.data.raw.get_unchecked(i) };
+            // SAFETY: the payload union is plain bytes.
+            self.page.0[fill].write(unsafe { self.frame.data.raw[i] });
             fill += 1;
             next += 1;
             if fill == BUF {
